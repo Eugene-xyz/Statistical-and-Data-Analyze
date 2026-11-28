@@ -1,0 +1,180 @@
+---
+title: "練習題--Part 3"
+
+output: 
+  html_document:
+    toc: true
+    toc_float: true
+    toc_collapsed: true
+    toc_depth: 3
+    number_sections: true
+    theme: lumen
+---
+完成練習題後, 請點擊編輯區塊與分頁中間的 Preview (或 Knit)旁的下拉選項(倒三角形), 選擇 **Knit to HTML**, 便可將本文件編譯成 HTML 格式, 儲存在同一個資料夾中, 最後至 eeclass 繳交完成練習題的 HTML 檔案.
+
+為了讓練習題有點變化性, 題目中的各類參數會由學號決定, 請以自己的學號代入.
+<br> 其中主要會使用到學號的個位數 `u` 與十位數 `t`, 例：如果學號是 111221789, 那 `u = 9`, `t = 8` .
+
+```{r}
+id <- 111201531
+u <- id %% 10
+t <- (id %/% 10) %% 10
+```
+
+
+```{r}
+ci_plot <- function(p_true, p_tilde, alpha, ci_lower, ci_upper){
+  num <- length(p_tilde) 
+  radius <- max(p_true-ci_lower, ci_upper-p_true )
+  # 判斷區間是否涵蓋到真實參數
+  colored <- ci_lower > p_true | ci_upper < p_true
+  # 散佈圖, 畫出 (p_tilde, index), 以真實參數為中心, radius為半徑
+  plot(p_tilde, c(1:num), xlim = c(p_true-radius, p_true+radius), 
+       col=c("black", "red")[colored+1], ylab="", xlab="estimates", main=paste((1-alpha)*100,"% C.I."))
+  # 依序畫出每次估計的信賴區間
+  for (i in 1:num) {
+    lines(c(ci_lower[i], ci_upper[i]), c(i,i), col=c("black", "red")[colored[i]+1])
+  }
+  # 垂直線畫出真實參數
+  abline(v=p_true, col="blue", lty="dashed", lwd=2)
+}
+```
+
+
+# Ex. 1
+本題組以 $Beta(\alpha, \beta)$ 為主題
+
+##
+請畫出 $Beta(\frac{1}{a}-\frac{1}{2},\frac{1}{a}-\frac{1}{2})$ 的機率密度圖, 其中 $a=(u+5)/10$
+```{r}
+a = (u+5)/10
+alpha = 1/a - 1/2
+x <- seq(0, 1, length.out = 100)
+y <- dbeta(x, alpha, alpha)
+plot(x, y, type = "l", lwd = 2, col = "blue",xlab = "x", ylab = "y")
+```
+
+##
+請以自己完整的學號作為亂數種子, 重複生成 $1000$ 次樣本數 $n=20$ 來自 $Beta(\frac{1}{a}-\frac{1}{2}, \frac{1}{a}-\frac{1}{2})$ 的隨機樣本, 其中 $a=(u+5)/10$. 經過一些計算，得到未知參數 $a$ 的**動差法估計量** 為
+$$
+\tilde{a}=8\left(\frac{1}{n}\sum_{i=1}^n X_i^2-\frac{1}{4}\right)
+$$
+, 使用每次生成的 $20$ 個隨機樣本求得動差法估計值, 最後將 $1000$ 個動差法估計值畫成直方圖.
+<br>(如同 隨機樣本的模擬實驗 章節演示內容)
+
+```{r}
+set.seed(111201531)
+a <- (u + 5) / 10  
+num_samples <- 1000  
+sample_size <- 20 
+moment_estimates <- numeric(num_samples)
+
+for (i in 1:num_samples)
+{
+  beta_sample <- rbeta(sample_size, alpha, alpha)
+  moment_estimates[i] <- 8 * (mean(beta_sample^2) - 1 / 4)
+}
+
+hist(moment_estimates, breaks = 30, main = "Histogram of MME", xlab = "動差法估計值", col = "skyblue", border = "black")
+```
+
+##
+經過一些計算，我們可以知道 $\tilde{a}$ 的期望值與變異數分別為
+\begin{align*}
+E\left(\tilde{a}\right)&=a\\
+Var\left(\tilde{a}\right) &= \frac{-a^3+10a^2+8a}{n(a+1)}
+\end{align*}
+請將以上的理論值與前一小題得到的 $1000$ 個動差法估計值之樣本平均和樣本變異數各別比較.
+<br>(如同 隨機樣本的模擬實驗 章節演示內容)
+
+```{r}
+sample_mean <- mean(moment_estimates)
+sample_variance <- var(moment_estimates)
+
+theoretical_mean <- a
+theoretical_variance <- (-a^3 + 10 * a^2 + 8 * a) / (sample_size * (a + 1))
+
+cat("樣本期望值 =", sample_mean, "理論期望值 =", theoretical_mean, "\n")
+cat("樣本變異數 =", sample_variance, "理論變異數 =", theoretical_variance, "\n")
+cat("從上面可以看出不管是期望值還是變異數實際理論值和隨機模擬出的值是差不多的", "\n")
+```
+
+
+# Ex. 2
+本題組以 $Poisson(\lambda)$ 為主題
+
+##
+請畫出 $Poisson(\lambda)$ 的機率質量函數圖, 其中 $\lambda=(t+8)/5$ (此圖 $X$ 的範圍控制在 $[0,10]$ 即可)
+
+```{r}
+lam = (t+8)/5
+x <- 0:10
+barplot(dpois(x,lam), names=x)
+```
+
+
+##
+請以自己完整的學號作為亂數種子, 重複生成 $1000$ 次樣本數 $n=10$ 來自 $Poisson(\lambda)$ 的隨機樣本, 其中 $\lambda=(t+8)/5$. 經過一些計算，得到未知參數 $\lambda$ 的**最大概似估計量(MLE)** 為
+$$
+\widehat{\lambda}=\frac{1}{n}\sum_{i=1}^n X_i
+$$
+, 使用每次生成的 $10$ 個隨機樣本求得估計值, 最後將 $1000$ 個 $\hat{\lambda}$ 估計值畫成直方圖.
+<br>(如同 隨機樣本的模擬實驗 章節演示內容)
+```{r}
+set.seed(111201531)
+num_samples <- 1000  
+sample_size <- 10 
+mle_estimates <- numeric(num_samples)
+
+for (i in 1:num_samples)
+{
+  poisson_sample <- rpois(sample_size, lam)
+  mle_estimates[i] <- mean(poisson_sample)
+}
+hist(mle_estimates, breaks = 30, main = "Histogram of MLE", xlab = "最大概似估計值", col = "lightblue", border = "black")
+
+```
+
+
+##
+由中央極限定理得到 $\hat{\lambda}$ 的漸近分佈為
+$$
+\sqrt{n}\left(\widehat{\lambda}-\lambda\right)\xrightarrow{\quad d\quad }N\left(0,\lambda \right)
+$$
+經過一些計算後推得 $\lambda$ 的 $100(1-\alpha)\%$ 近似信賴區間為
+$$
+\left(\widehat{\lambda}-\sqrt{\frac{\widehat{\lambda}}{n}}\,\cdot\,z_{1-\alpha/2}\quad, \quad \widehat{\lambda}+\sqrt{\frac{\widehat{\lambda}}{n}}\,\cdot\,z_{1-\alpha/2}\right)
+$$
+其中 $z_{q}$ 代表標準常態分佈 $N(0,1)$ 的 $q$-分位數.
+
+配合前一小題得到的 $1000$ 個 $\hat{\lambda}$ 估計值, 建構出 $\lambda$ 的 $90\%$ 近似信賴區間, 並從中隨機選出 $20$ 個區間畫出.<br>(如同 信賴區間 章節演示內容)
+```{r}
+alpha <- 0.1  
+z_value <- qnorm(1 - alpha / 2) 
+mle_estimates <- numeric(num_samples)
+ci_lower <- numeric(num_samples)
+ci_upper <- numeric(num_samples)
+
+for (i in 1:num_samples)
+{
+  poisson_sample <- rpois(sample_size, lam)
+  mle_estimates[i] <- mean(poisson_sample)
+  margin_of_error <- mle_estimates[i] / sqrt(sample_size) * z_value
+  ci_lower[i] <- mle_estimates[i] - margin_of_error
+  ci_upper[i] <- mle_estimates[i] + margin_of_error
+}
+set.seed(111201531) 
+selected_indices <- sample(1:num_samples, 20)
+selected_intervals <- data.frame(
+  Index = selected_indices,
+  Lower = ci_lower[selected_indices],
+  Upper = ci_upper[selected_indices],
+  Estimate = mle_estimates[selected_indices]
+)
+plot(1:20, selected_intervals$Estimate, pch = 19, col = "blue", ylim = range(c(selected_intervals$Lower, selected_intervals$Upper)), xlab = "樣本編號", ylab = "λ 估計值", main = "20 個隨機選取的 90% 信賴區間")
+arrows(1:20, selected_intervals$Lower, 1:20, selected_intervals$Upper, angle = 90, code = 3, length = 0.1, col = "gray")
+
+```
+
+
+
